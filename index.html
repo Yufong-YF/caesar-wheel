@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>校園特務：數位加密密碼轉盤</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --accent-color: #38bdf8;
+            --accent-hover: #0ea5e9;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 600px;
+            background: var(--card-bg);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            text-align: center;
+            border: 1px solid #334155;
+        }
+
+        h1 {
+            font-size: 1.8rem;
+            color: var(--accent-color);
+            margin-bottom: 5px;
+            letter-spacing: 1px;
+        }
+
+        .subtitle {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            margin-bottom: 25px;
+        }
+
+        /* 密碼盤核心視覺 */
+        .wheel-container {
+            position: relative;
+            width: 320px;
+            height: 320px;
+            margin: 0 auto 30px auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* 對齊指引線 */
+        .pointer {
+            position: absolute;
+            top: -10px;
+            width: 4px;
+            height: 30px;
+            background-color: #ef4444;
+            z-index: 10;
+            border-radius: 2px;
+            box-shadow: 0 0 8px #ef4444;
+        }
+
+        /* 外圈明文盤 */
+        .outer-wheel {
+            position: absolute;
+            width: 310px;
+            height: 310px;
+            border-radius: 50%;
+            background: #0f172a;
+            border: 4px solid #475569;
+            transition: transform 0.5s ease;
+        }
+
+        /* 內圈密文盤 */
+        .inner-wheel {
+            position: absolute;
+            width: 210px;
+            height: 210px;
+            border-radius: 50%;
+            background: #1e293b;
+            border: 4px solid var(--accent-color);
+            box-shadow: inset 0 0 15px rgba(56, 189, 248, 0.2);
+            cursor: grab;
+            user-select: none;
+            touch-action: none;
+            z-index: 5;
+        }
+
+        .inner-wheel:active {
+            cursor: grabbing;
+        }
+
+        /* 字母定位通用樣式 */
+        .letter {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 1.1rem;
+            line-height: 20px;
+        }
+
+        .outer-wheel .letter {
+            color: var(--text-muted);
+            transform-origin: 10px 145px;
+            top: 10px;
+            left: 145px;
+        }
+
+        .inner-wheel .letter {
+            color: var(--accent-color);
+            transform-origin: 10px 95px;
+            top: 10px;
+            left: 95px;
+            font-size: 1rem;
+        }
+
+        /* 控制面板 */
+        .control-panel {
+            background: #0f172a;
+            padding: 20px;
+            border-radius: 12px;
+            border: 1px solid #334155;
+        }
+
+        .input-group {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        label {
+            font-size: 1rem;
+            color: var(--text-main);
+        }
+
+        input[type="number"] {
+            width: 70px;
+            padding: 8px;
+            background: var(--card-bg);
+            border: 1px solid #475569;
+            color: var(--text-main);
+            border-radius: 6px;
+            text-align: center;
+            font-size: 1.1rem;
+            font-weight: bold;
+        }
+
+        input[type="number"]:focus {
+            outline: none;
+            border-color: var(--accent-color);
+        }
+
+        .btn {
+            background: var(--accent-color);
+            color: #0f172a;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn:hover {
+            background: var(--accent-hover);
+        }
+
+        .status-text {
+            font-size: 1rem;
+            color: var(--accent-color);
+            font-weight: 500;
+        }
+
+        .hint {
+            margin-top: 15px;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>🕵️‍♂️ 校園特務密碼轉盤</h1>
+        <div class="subtitle">資訊領域：解密秘笈</div>
+
+        <div class="wheel-container">
+            <div class="pointer"></div>
+            <div class="outer-wheel" id="outerWheel"></div>
+            <div class="inner-wheel" id="innerWheel"></div>
+        </div>
+
+        <div class="control-panel">
+            <div class="input-group">
+                <label for="shiftInput">設定金鑰 (位移格數 K)：</label>
+                <input type="number" id="shiftInput" value="0" min="0" max="25">
+                <button class="btn" id="resetBtn">歸零</button>
+            </div>
+            <div class="status-text" id="statusText">目前狀態：A 對應 A (無對調)</div>
+            <div class="hint">💡 操作指南：可以直接拖曳內圈轉盤，或是直接輸入位移格數！</div>
+        </div>
+    </div>
+
+    <script>
+        const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        const outerWheel = document.getElementById('outerWheel');
+        const innerWheel = document.getElementById('innerWheel');
+        const shiftInput = document.getElementById('shiftInput');
+        const resetBtn = document.getElementById('resetBtn');
+        const statusText = document.getElementById('statusText');
+
+        let currentShift = 0;
+        let isDragging = false;
+        let startAngle = 0;
+        let currentWheelRotation = 0;
+
+        // 初始化繪製轉盤字母
+        function initWheels() {
+            for (let i = 0; i < 26; i++) {
+                const angle = (i * 360) / 26;
+                
+                // 建立外圈字母（明文）
+                const outerLetter = document.createElement('div');
+                outerLetter.className = 'letter';
+                outerLetter.innerText = alphabet[i];
+                outerLetter.style.transform = `rotate(${angle}deg)`;
+                outerWheel.appendChild(outerLetter);
+
+                // 建立內圈字母（密文）
+                const innerLetter = document.createElement('div');
+                innerLetter.className = 'letter';
+                innerLetter.innerText = alphabet[i];
+                innerLetter.style.transform = `rotate(${angle}deg)`;
+                innerWheel.appendChild(innerLetter);
+            }
+        }
+
+        // 更新轉盤視覺位置與狀態文字
+        function updateWheelVisuals(shift, fromInput = false) {
+            currentShift = (shift % 26 + 26) % 26; // 確保在 0-25 區間
+            
+            // 計算內圈應該旋轉的角度（逆時針旋轉以利對齊對應字母）
+            // 例如 K=1 時，明文 A 應該對應密文 B，內圈 B 需轉到正上方，所以內圈逆時針轉 1 格
+            const targetRotation = - (currentShift * 360 / 26);
+            
+            if (fromInput) {
+                currentWheelRotation = targetRotation;
+            }
+            
+            innerWheel.style.transform = `rotate(${targetRotation}deg)`;
+            shiftInput.value = currentShift;
+
+            const targetLetter = alphabet[currentShift];
+            if (currentShift === 0) {
+                statusText.innerText = `目前狀態：明文 A 對應 密文 A (無位移)`;
+            } else {
+                statusText.innerText = `目前狀態：明文 A 對應 密文 ${targetLetter} (向後移 ${currentShift} 格)`;
+            }
+        }
+
+        // 計算滑鼠/觸控點與中心點的角度
+        function getAngle(clientX, clientY) {
+            const rect = innerWheel.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            const dx = clientX - centerX;
+            const dy = clientY - centerY;
+            return Math.atan2(dy, dx) * 180 / Math.PI;
+        }
+
+        // 處理拖曳/觸控事件
+        function handleStart(e) {
+            isDragging = true;
+            innerWheel.style.transition = 'none'; // 拖曳時取消過渡動畫，呈現流暢感
+            const clientX = e.clientX || e.touches[0].clientX;
+            const clientY = e.clientY || e.touches[0].clientY;
+            startAngle = getAngle(clientX, clientY);
+        }
+
+        function handleMove(e) {
+            if (!isDragging) return;
+            e.preventDefault();
+            const clientX = e.clientX || e.touches[0].clientX;
+            const clientY = e.clientY || e.touches[0].clientY;
+            const currentAngle = getAngle(clientX, clientY);
+            const angleDiff = currentAngle - startAngle;
+            
+            let newRotation = currentWheelRotation + angleDiff;
+            innerWheel.style.transform = `rotate(${newRotation}deg)`;
+        }
+
+        function handleEnd(e) {
+            if (!isDragging) return;
+            isDragging = false;
+            innerWheel.style.transition = 'transform 0.3s ease-out'; // 放開時加回磁吸動畫
+            
+            // 取得當前實際旋轉角度並做「磁吸」對齊（26格）
+            const transformStr = innerWheel.style.transform;
+            const match = transformStr.match(/rotate\(([^deg)]+)/);
+            let finalRotation = match ? parseFloat(match[1]) : 0;
+            
+            // 計算最接近哪一格
+            const oneGapAngle = 360 / 26;
+            let calculatedShift = Math.round(-finalRotation / oneGapAngle);
+            calculatedShift = (calculatedShift % 26 + 26) % 26;
+            
+            currentWheelRotation = - (calculatedShift * oneGapAngle);
+            updateWheelVisuals(calculatedShift, true);
+        }
+
+        // 監聽輸入框改變
+        shiftInput.addEventListener('input', () => {
+            let val = parseInt(shiftInput.value) || 0;
+            innerWheel.style.transition = 'transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275)';
+            updateWheelVisuals(val, true);
+        });
+
+        // 歸零按鈕
+        resetBtn.addEventListener('click', () => {
+            innerWheel.style.transition = 'transform 0.5s ease';
+            updateWheelVisuals(0, true);
+        });
+
+        // 滑鼠監聽
+        innerWheel.addEventListener('mousedown', handleStart);
+        window.addEventListener('mousemove', handleMove);
+        window.addEventListener('mouseup', handleEnd);
+
+        // 手機/平板觸控監聽
+        innerWheel.addEventListener('touchstart', handleStart);
+        window.addEventListener('touchmove', handleMove, { passive: false });
+        window.addEventListener('touchend', handleEnd);
+
+        // 初始化
+        initWheels();
+        updateWheelVisuals(0, true);
+    </script>
+</body>
+</html>
